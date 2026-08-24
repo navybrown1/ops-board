@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EB · Ops Board</title>
+<style>
+:root{
+  --bg:#0c0f13; --bg2:#11161c; --panel:#141a21; --panel2:#181f27;
+  --line:#232c36; --line2:#2e3946;
+  --txt:#dbe4ee; --dim:#8494a7; --faint:#57687a;
+  --red:#ff5c5c; --amber:#ffb454; --green:#3dd68c; --blue:#59a7ff; --violet:#b58cff;
+  --mono:ui-monospace,'Cascadia Mono','SF Mono',Consolas,monospace;
+  --sans:-apple-system,'Segoe UI',Inter,Roboto,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--txt);font-family:var(--sans);font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased}
+body{padding-bottom:60px}
+::selection{background:#2c5d8f;color:#fff}
+button{font-family:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* ---------- header ---------- */
+header{position:sticky;top:0;z-index:50;background:linear-gradient(180deg,var(--bg) 82%,rgba(12,15,19,0));padding:14px clamp(12px,3vw,32px) 18px;border-bottom:1px solid var(--line)}
+.hd-row{display:flex;flex-wrap:wrap;gap:14px;align-items:center;max-width:1280px;margin:0 auto}
+.brand{font-family:var(--mono);font-size:13px;letter-spacing:.14em;color:var(--dim)}
+.brand b{color:var(--txt);font-weight:600}
+.clock{font-family:var(--mono);font-size:12px;color:var(--faint);margin-left:auto;text-align:right;line-height:1.5}
+.stats{display:flex;gap:8px;flex-wrap:wrap;max-width:1280px;margin:12px auto 0}
+.stat{border:1px solid var(--line);background:var(--panel);padding:7px 12px;display:flex;align-items:baseline;gap:8px;font-family:var(--mono);font-size:11px;color:var(--dim);letter-spacing:.06em}
+.stat b{font-size:17px;font-weight:600;color:var(--txt)}
+.stat.hot b{color:var(--red)} .stat.warn b{color:var(--amber)} .stat.good b{color:var(--green)} .stat.info b{color:var(--blue)}
+.ring-wrap{display:flex;align-items:center;gap:10px;border:1px solid var(--line);background:var(--panel);padding:5px 12px 5px 6px}
+.ring{transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:5}
+.ring .track{stroke:var(--line2)} .ring .val{stroke:var(--green);transition:stroke-dashoffset .5s ease}
+.ring-lbl{font-family:var(--mono);font-size:11px;color:var(--dim)}
+
+/* ---------- control strip ---------- */
+.controls{max-width:1280px;margin:18px auto 0;padding:0 clamp(12px,3vw,32px);display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.btn-now{background:var(--amber);color:#161000;border:none;font-family:var(--mono);font-weight:700;font-size:13px;letter-spacing:.1em;padding:12px 20px;position:relative}
+.btn-now:hover{filter:brightness(1.08)}
+.btn-now:active{transform:translateY(1px)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{background:transparent;border:1px solid var(--line2);color:var(--dim);font-family:var(--mono);font-size:11px;letter-spacing:.05em;padding:7px 12px}
+.chip:hover{color:var(--txt);border-color:var(--faint)}
+.chip[aria-pressed="true"]{background:var(--txt);color:var(--bg);border-color:var(--txt);font-weight:600}
+.chip .n{opacity:.55;margin-left:4px}
+.search,.sortsel{background:var(--panel);border:1px solid var(--line2);color:var(--txt);font-family:var(--mono);font-size:12px;padding:8px 12px}
+.search{width:200px} .search:focus,.sortsel:focus{border-color:var(--blue);outline:none}
+
+/* ---------- recommendation panel ---------- */
+#recPanel{max-width:1280px;margin:14px auto 0;padding:0 clamp(12px,3vw,32px)}
+.rec-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
+.rec{border:1px solid var(--line2);background:var(--panel2);padding:14px 16px;cursor:pointer;position:relative;overflow:hidden}
+.rec:hover{border-color:var(--faint)}
+.rec.primary{border-color:var(--amber)}
+.rec.primary::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--amber)}
+.rec-tag{font-family:var(--mono);font-size:10px;letter-spacing:.16em;color:var(--dim);text-transform:uppercase}
+.rec.primary .rec-tag{color:var(--amber)}
+.rec h3{font-size:15px;font-weight:600;margin:5px 0 4px}
+.rec p{font-size:12.5px;color:var(--dim)}
+
+/* ---------- deadline rail ---------- */
+.rail-sec{max-width:1280px;margin:22px auto 0;padding:0 clamp(12px,3vw,32px)}
+.sec-label{font-family:var(--mono);font-size:10.5px;letter-spacing:.18em;color:var(--faint);text-transform:uppercase;margin-bottom:8px;display:flex;align-items:center;gap:8px}
+.sec-label::after{content:"";flex:1;height:1px;background:var(--line)}
+.rail{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;scrollbar-width:thin}
+.rail-item{min-width:150px;border:1px solid var(--line);border-top:2px solid var(--line2);background:var(--panel);padding:9px 11px;cursor:pointer;flex-shrink:0}
+.rail-item:hover{border-color:var(--faint)}
+.rail-date{font-family:var(--mono);font-size:11px;color:var(--dim)}
+.rail-item.d-soon .rail-date{color:var(--amber)}
+.rail-item.d-over .rail-date{color:var(--red)}
+.rail-title{font-size:12.5px;margin-top:4px;color:var(--txt)}
+.rail-days{font-family:var(--mono);font-size:10px;margin-top:3px;color:var(--faint)}
+.rail-empty{font-family:var(--mono);font-size:12px;color:var(--faint);padding:10px 0}
+
+/* ---------- task list ---------- */
+main{max-width:1280px;margin:26px auto 0;padding:0 clamp(12px,3vw,32px)}
+.task{border:1px solid var(--line);border-left:3px solid var(--line2);background:var(--panel);margin-bottom:8px;transition:border-color .15s,background .15s}
+.task:hover{background:var(--panel2)}
+.task.u-critical{border-left-color:var(--red)}
+.task.u-today{border-left-color:var(--amber)}
+.task.u-soon{border-left-color:var(--blue)}
+.task.u-watch{border-left-color:var(--faint)}
+.task.s-blocked{background:linear-gradient(90deg,rgba(255,92,92,.06),transparent 30%),var(--panel)}
+.task.done{opacity:.45}
+.task.done .t-title{text-decoration:line-through}
+.t-head{display:flex;align-items:flex-start;gap:12px;padding:12px 14px;width:100%;background:none;border:none;color:inherit;text-align:left}
+.t-check{flex-shrink:0;width:20px;height:20px;margin-top:1px;border:1.5px solid var(--faint);background:none;position:relative}
+.t-check:hover{border-color:var(--txt)}
+.task.done .t-check{background:var(--green);border-color:var(--green)}
+.t-check svg{position:absolute;inset:2px;width:14px;height:14px;stroke:#0c0f13;stroke-width:3;fill:none;opacity:0}
+.task.done .t-check svg{opacity:1}
+.t-main{flex:1;min-width:0}
+.t-title{font-size:14.5px;font-weight:600}
+.t-meta{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:4px;font-family:var(--mono);font-size:11px;color:var(--dim)}
+.m-urg-critical{color:var(--red);font-weight:700}.m-urg-today{color:var(--amber)}.m-urg-soon{color:var(--blue)}.m-urg-watch{color:var(--faint)}
+.m-st-blocked{color:var(--red)}.m-st-waiting{color:var(--violet)}.m-st-scheduled{color:var(--green)}.m-st-done{color:var(--green)}
+.m-dl-over{color:var(--red);animation:pulse 2s infinite}.m-dl-soon{color:var(--amber)}
+@keyframes pulse{50%{opacity:.55}}
+.t-flag{flex-shrink:0;font-family:var(--mono);font-size:9.5px;letter-spacing:.12em;padding:3px 7px;border:1px solid var(--line2);color:var(--dim)}
+.t-flag.qw{color:var(--green);border-color:rgba(61,214,140,.4)}
+.t-flag.nv{color:var(--amber);border-color:rgba(255,180,84,.4)}
+.t-body{display:none;padding:0 14px 14px 46px;font-size:13px;color:var(--dim)}
+.task.open .t-body{display:block;animation:expand .18s ease}
+@keyframes expand{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.t-next{margin:6px 0 10px;padding:9px 12px;border-left:2px solid var(--blue);background:rgba(89,167,255,.07);color:var(--txt)}
+.t-next b{font-family:var(--mono);font-size:10px;letter-spacing:.14em;color:var(--blue);display:block;margin-bottom:3px}
+.blk-box{border:1px solid rgba(255,92,92,.35);background:rgba(255,92,92,.06);padding:10px 12px;margin-bottom:10px;font-size:12.5px}
+.blk-box b{font-family:var(--mono);font-size:10px;letter-spacing:.14em;color:var(--red);display:block;margin-bottom:5px}
+.blk-box dl{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:12.5px}
+.blk-box dt{color:var(--faint);white-space:nowrap}
+.blk-box dd{color:var(--txt)}
+.t-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.t-btn{border:1px solid var(--line2);background:none;color:var(--dim);font-family:var(--mono);font-size:11px;letter-spacing:.06em;padding:6px 12px}
+.t-btn:hover{color:var(--txt);border-color:var(--faint)}
+.t-btn.ok:hover{color:var(--green);border-color:var(--green)}
+.t-btn.stop:hover{color:var(--red);border-color:var(--red)}
+.t-checks{list-style:none;margin:8px 0}
+.t-checks li{display:flex;gap:8px;align-items:flex-start;padding:3px 0;color:var(--txt)}
+.t-checks input{margin-top:3px;accent-color:var(--green)}
+.t-notes{font-size:12.5px;margin-top:8px}
+.t-src{font-family:var(--mono);font-size:10.5px;color:var(--faint);margin-top:8px;word-break:break-all}
+.empty-msg{font-family:var(--mono);font-size:13px;color:var(--faint);padding:30px 0;text-align:center}
+
+/* ---------- focus mode ---------- */
+#focusOverlay{position:fixed;inset:0;z-index:100;background:rgba(5,7,9,.88);backdrop-filter:blur(3px);display:none;align-items:flex-start;justify-content:center;overflow-y:auto;padding:clamp(12px,5vh,60px) 16px}
+#focusOverlay.on{display:flex}
+.focus-card{background:var(--bg2);border:1px solid var(--line2);max-width:640px;width:100%;padding:26px clamp(18px,4vw,34px);animation:expand .2s ease}
+.f-tag{font-family:var(--mono);font-size:10px;letter-spacing:.18em;color:var(--faint);text-transform:uppercase}
+.focus-card h2{font-size:20px;margin:8px 0 14px;line-height:1.3}
+.f-row{margin:12px 0}
+.f-row b{font-family:var(--mono);font-size:10px;letter-spacing:.14em;color:var(--faint);display:block;margin-bottom:4px;text-transform:uppercase}
+.f-close{position:sticky;top:0;float:right;background:none;border:1px solid var(--line2);color:var(--dim);font-family:var(--mono);font-size:11px;padding:5px 10px}
+.f-close:hover{color:var(--txt)}
+
+footer{max-width:1280px;margin:34px auto 0;padding:14px clamp(12px,3vw,32px);border-top:1px solid var(--line);font-family:var(--mono);font-size:10.5px;color:var(--faint);display:flex;flex-wrap:wrap;gap:6px 18px}
+kbd{border:1px solid var(--line2);padding:1px 5px;font-size:10px;color:var(--dim)}
+
+@media(max-width:720px){
+  .clock{display:none}
+  .stats{gap:6px}.stat{padding:5px 9px}.stat b{font-size:15px}
+  .search{flex:1;width:auto}
+  .t-body{padding-left:14px}
+  .rail-item{min-width:135px}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="hd-row">
+    <div class="brand"><b>EB</b> // OPS BOARD <span style="color:var(--faint)">· FALL 2026</span></div>
+    <div class="clock"><span id="clkTime">--:--</span> ET<br><span id="clkDate"></span></div>
+  </div>
+  <div class="stats" id="statsBar" aria-live="polite"></div>
+</header>
+
+<div class="controls">
+  <button class="btn-now" id="btnNow">⚡ WHAT SHOULD I DO NOW?</button>
+  <div class="chips" id="chipRow" role="group" aria-label="Filter tasks"></div>
+  <input class="search" id="searchBox" type="search" placeholder="Search (/)" aria-label="Search tasks">
+  <select class="sortsel" id="sortSel" aria-label="Sort tasks">
+    <option value="urgency">SORT: URGENCY</option>
+    <option value="deadline">SORT: DEADLINE</option>
+    <option value="added">SORT: AS LISTED</option>
+  </select>
+</div>
+
+<div id="recPanel" hidden aria-live="polite"></div>
+
+<section class="rail-sec" aria-label="Deadline rail">
+  <div class="sec-label">DEADLINE RAIL</div>
+  <div class="rail" id="rail"></div>
+</section>
+
+<main id="taskList" aria-label="Task workspace"></main>
+
+<footer>
+  <span><kbd>/</kbd> search</span><span><kbd>N</kbd> next move</span><span><kbd>A</kbd> actionable</span><span><kbd>B</kbd> blockers</span><span><kbd>Q</kbd> quick wins</span><span><kbd>Esc</kbd> close</span>
+  <span style="margin-left:auto">progress + status persist locally · verified against sources 24 AUG 2026</span>
+</footer>
+
+<div id="focusOverlay" role="dialog" aria-modal="true" aria-label="Task focus view">
+  <div class="focus-card" id="focusCard"></div>
+</div>
+
+<script>
+"use strict";
+/* ================= DATA MODEL ================= */
+const TASKS = [
+{id:'govcio',title:'Submit GovCIO PM/BA application (#8740)',cat:'Career',urg:'critical',status:'blocked',
+ dl:null,val:'$85–105K',effort:'25–35 min',
+ next:'Sign into iCIMS at the staged login tab, create account if needed, complete the 4 steps (Profile → Questions → EEO → Portal Forms) and upload resume.',
+ blk:{why:'Stopped at iCIMS account wall — credentials are owner-only.',dep:'You: iCIMS username/password + street address',unblock:'Tab already staged at careers-govcio.icims.com/jobs/8740/login (hCaptcha auto-clears in managed browser)',cons:'Second-highest expected-value role in pipeline ($3,500 EV) stays unsent'},
+ src:'pipeline.json · verified live 23 AUG 2026',
+ notes:'Resume + cover letter prepared at operators/money-making/work/govcio-8550-application/. Highest payout-per-minute in the queue.'},
+{id:'saic',title:'E-sign & submit SAIC Sr BA application (#2615871)',cat:'Career',urg:'critical',status:'blocked',
+ dl:null,val:'$80–120K',effort:'15–20 min',
+ next:'Clear Cloudflare check on staged tab, open Oracle Recruiting draft, add street address + structured Work Experience/Education, e-sign full name, SUBMIT.',
+ blk:{why:'Oracle draft ~80% filled but needs your street address, experience entries and truthful e-signature.',dep:'You: address + e-signature (only you can sign)',unblock:'Draft already exists in authenticated browser session',cons:'Highest expected-payout engagement ($3,000 EV) sits unsubmitted while posting ages'},
+ src:'pipeline.json · posting reconfirmed 24 AUG 2026',
+ notes:'Resume + cover letter already attached in the draft. All questions answered.'},
+{id:'align',title:'Complete A-LIGN attestation & submit (#8652408002)',cat:'Career',urg:'high',status:'blocked',
+ dl:null,val:'',effort:'~10 min',
+ next:'On staged Greenhouse tab: click Apply, tick the 3 mandatory attestation checkboxes, solve reCAPTCHA, submit.',
+ blk:{why:'Mandatory legal attestations + reCAPTCHA are human-only.',dep:'You: checkbox attestations + captcha',unblock:'Application form tab staged and verified loaded',cons:'Prepared materials (ready since 24 AUG) go stale'},
+ src:'goals.json · memory/2026-08-24-1150.md',
+ notes:'Fit scored 9/10. Strategy & Business Operations Analyst role.'},
+{id:'evolutioniq',title:'Submit EvolutionIQ BA (#6109920004)',cat:'Career',urg:'high',status:'blocked',
+ dl:null,val:'$165–180K +bonus/RSU',effort:'~5 min',
+ next:'Solve Greenhouse reCAPTCHA on staged tab and submit.',
+ blk:{why:'Greenhouse Enterprise reCAPTCHA is human-only.',dep:'You: captcha solve',unblock:'Form tab staged and verified loaded',cons:'Highest-comp role in pipeline remains unsent'},
+ src:'pipeline.json · re-verified active 20 AUG 2026',
+ notes:'Fastest big-ticket win once captcha is solved.'},
+{id:'nmi',title:'Submit NMI Data Analyst (#5323410008)',cat:'Career',urg:'high',status:'blocked',
+ dl:null,val:'$100–120K',effort:'~5 min',
+ next:'Solve Greenhouse reCAPTCHA on staged tab and submit.',
+ blk:{why:'Greenhouse Enterprise reCAPTCHA is human-only.',dep:'You: captcha solve',unblock:'Form tab staged and verified loaded',cons:'Role stays unsent'},
+ src:'pipeline.json · re-verified active 20 AUG 2026',notes:''},
+{id:'deloitte350415',title:'Submit Deloitte GPS BA (#350415)',cat:'Career',urg:'high',status:'blocked',
+ dl:'2026-09-23',val:'$84–87K',effort:'~15 min',
+ next:'Sign into Deloitte ATS on staged tab, complete identity attestation, attach prepared resume/cover, submit.',
+ blk:{why:'Deloitte ATS account login + identity attestation required.',dep:'You: ATS credentials + attestation',unblock:'Job detail tab staged; resume + cover DOCX already rendered in operators/job-search/briefs/',cons:'Posting closes 23 SEP — late submission impossible after that'},
+ src:'apply.deloitte.com · fetched live 24 AUG 09:00 ET, still OPEN',
+ notes:'Recruiting ends 23 SEP 2026. Early apply improves odds.'},
+{id:'nswc',title:'Apply — NSWC Philadelphia Program Analyst (USAJOBS 879983000)',cat:'Career',urg:'watch',status:'blocked',
+ dl:null,val:'',effort:'~20 min',
+ next:'Sign in through Login.gov with MFA on the staged announcement tab, then complete the federal application.',
+ blk:{why:'Redirected to Login.gov — MFA challenge is human-only.',dep:'You: Login.gov credentials + second factor',unblock:'Announcement tab staged at usajobs.gov/job/879983000',cons:'Federal posting window can close without notice'},
+ src:'MEMORY.md · usajobs.gov',notes:''},
+{id:'deloitte358043',title:'Retarget & submit Deloitte GPS Analytics (#358043)',cat:'Career',urg:'soon',status:'todo',
+ dl:'2026-09-23',val:'$88–91K',effort:'<30 min',
+ next:'Swap 2–3 resume bullets toward analytics/research/statistical language from the JD, then reuse the Deloitte ATS flow from #350415 in the same session.',
+ notes:'Distinct requisition from #350415 — verified live 24 AUG 09:00 ET. Your MSIS-in-progress qualifies as Technology major. Apply to both to double-cover GPS analyst tracks.',
+ src:'money-making/briefs/2026-08-24-weekly.md',qw:false},
+{id:'vetsform',title:'File Baruch Veterans Fall 2026 form',cat:'School',urg:'today',status:'todo',
+ dl:null,val:'',effort:'~10 min',
+ next:'Open forms.office.com/r/2bRBG7S8Fj and submit the Fall 2026 veterans certification form.',
+ notes:'Outstanding since 10 AUG email reminder. Gates veteran benefits processing for the new semester.',
+ src:'forms.office.com/r/2bRBG7S8Fj',qw:true},
+{id:'instacart',title:'Decide: Instacart+ renewal ($9.99)',cat:'Money',urg:'today',status:'todo',
+ dl:'2026-08-30',val:'$9.99/mo at stake',effort:'~5 min',
+ next:'Choose before Aug 30: turn OFF auto-renew, or update the payment method (payment-method changes need your one-time approval first).',
+ blk:{why:'Alert flags NO valid card on file — renewal will fail or bill unexpectedly.',dep:'Your decision + (if keeping) approval to change payment method',unblock:'Instacart Account Settings → subscription',cons:'Unwanted $9.99 charge attempt on Aug 30, or lapsed benefits you wanted'},
+ src:'Gmail msg 1a02f280956971c5 · fortbrown27@gmail.com',qw:true},
+{id:'nsoh',title:'Review NY State of Health eligibility notice',cat:'Admin',urg:'critical',status:'blocked',
+ dl:null,val:'',effort:'~15 min',
+ next:'Log into my.ny.gov and read the notice for account ending 8214 — it warns action may be required to keep coverage.',
+ blk:{why:'Full notice text is behind authenticated portal login.',dep:'You: NY.gov login',unblock:'my.ny.gov → Individual marketplace inbox',cons:'Official warning states health coverage for you and/or family may be impacted if ignored'},
+ src:'Gmail msg 1a02436ceff56cc0 · navybrown1@gmail.com · notice issued 21 AUG 2026',
+ notes:'Treat as time-sensitive: coverage notices usually carry response windows.'},
+{id:'fastweb',title:'Submit Fastweb $500 scholarship',cat:'Money',urg:'soon',status:'todo',
+ dl:'2026-08-31',val:'$500',effort:'~10 min',
+ next:'Complete the Fastweb application tied to eddyknowledgeispower@gmail.com before Aug 31.',
+ notes:'Deadline 31 AUG 2026.',src:'Gmail msg 1a022ead16797e51',qw:true},
+{id:'schol360',title:'Submit Scholarships360 $10,000 scholarship',cat:'Money',urg:'soon',status:'todo',
+ dl:'2026-08-31',val:'$10,000',effort:'~15 min',
+ next:'Complete the Scholarships360 application tied to edwinbrown.consult@gmail.com before Aug 31.',
+ notes:'Deadline 31 AUG 2026. Highest-value quick paperwork on the board.',src:'Gmail msg 19fd85fed9123b2f',qw:true},
+{id:'va-sep8',title:'Syracuse VA Medical Center visits',cat:'VA',urg:'soon',status:'scheduled',
+ dl:'2026-09-08',val:'1:00 & 2:15 PM ET',effort:'',
+ next:'Attend both appointments; bring ID. Phone (315) 425-4400.',
+ notes:'Two same-day slots, verified in brief.',src:'Personal strategy brief 24 AUG 2026'},
+{id:'va-sep15',title:'VA Video Connect visit — Dr. S',cat:'VA',urg:'watch',status:'scheduled',
+ dl:'2026-09-15',val:'time conflicts between records',effort:'',
+ next:'Confirm exact start time before the date — two records disagree.',
+ nv:true,
+ notes:'NEEDS VERIFICATION: memory record says 8:00–9:00 AM ET (verified via VA.gov secure message 17 AUG); newer brief says 10:30 AM ET. Confirm via VA.gov secure message or (315) 425-8240.',
+ src:'VA.gov secure message vs daily brief — CONFLICT'},
+{id:'va-sep21',title:'Erie East VA Clinic appointment',cat:'VA',urg:'watch',status:'scheduled',
+ dl:'2026-09-21',val:'1:00 PM ET',effort:'',
+ next:'Attend; phone (315) 425-2468.',notes:'',src:'Personal strategy brief 24 AUG 2026'},
+{id:'va-dec3',title:'VA appointment (Dec 3)',cat:'VA',urg:'watch',status:'scheduled',
+ dl:'2026-12-03',val:'9:00 AM · location unconfirmed',effort:'',
+ next:'Confirm clinic location closer to date.',
+ nv:true,
+ notes:'NEEDS VERIFICATION: time captured but location field incomplete in source brief.',src:'Personal strategy brief 24 AUG 2026'},
+{id:'fafsa',title:'FAFSA verification follow-up',cat:'School',urg:'watch',status:'waiting',
+ dl:null,val:'',effort:'',
+ next:'Check current verification status in CUNYfirst/financial aid portal; chase if still pending.',
+ nv:true,
+ notes:'NEEDS VERIFICATION: standing priority from memory — current live status not yet re-checked this semester.',
+ blk:{why:'CUNY organizational MFA limits automated portal sweeps.',dep:'You or an authenticated session',unblock:'Manual portal check',cons:'Aid disbursement delay'}},
+{id:'tpd',title:'TPD loan discharge follow-up',cat:'Money',urg:'watch',status:'waiting',
+ dl:null,val:'',effort:'',
+ next:'Check discharge application status with the servicer.',
+ nv:true,
+ notes:'NEEDS VERIFICATION: standing priority — no fresh status evidence yet.',src:'MEMORY.md current priorities'},
+{id:'openai-sec',title:'Verify OpenAI security-key addition',cat:'Security',urg:'watch',status:'waiting',
+ dl:null,val:'',effort:'~5 min',
+ next:'Review OpenAI account security settings; confirm whether the key addition was authorized.',
+ nv:true,
+ notes:'NEEDS VERIFICATION: treat as unauthorized until confirmed otherwise through the authoritative source.'},
+{id:'vercel-alert',title:'Verify Vercel sign-in/deployment alert',cat:'Security',urg:'watch',status:'waiting',
+ dl:null,val:'',effort:'~5 min',
+ next:'Check Vercel audit log for the flagged sign-in/deployment; confirm authorized or secure the account.',
+ nv:true,
+ notes:'NEEDS VERIFICATION: treat as suspicious until confirmed through Vercel\'s own logs.'},
+{id:'backup-confirm',title:'Confirm Monica/Manus data backups happened',cat:'Admin',urg:'today',status:'waiting',
+ dl:'2026-08-22',val:'deletion cutoff passed',effort:'~10 min',
+ next:'Check whether exports were saved before the Aug 22–23 deletion cutoff; if not, assess what was lost.',
+ nv:true,
+ notes:'DEADLINE PASSED — completion was never verified. Check now; outcome determines whether this becomes recovery work.',
+ src:'Gmail msgs 1a0008ecf8df7ba5, 19ffeaf7f644721c'},
+{id:'acc9110',title:'Scrub stale ACC 9110 spring class items',cat:'School',urg:'watch',status:'done',
+ dl:null,val:'',effort:'',
+ next:'',notes:'Completed 24 AUG — removed from goals, memory, and Command Center per your confirmation it was a spring leftover.',src:'This session'},
+{id:'gatestage',title:'Stage all 7 gated applications in browser',cat:'Career',urg:'watch',status:'done',
+ dl:null,val:'',effort:'',
+ next:'',notes:'Completed 24 AUG 12:42 — seven tabs opened & verified by title in the managed Edge profile; checklist delivered.',src:'This session'}
+];
+
+const URGENCY_W={critical:100,today:70,soon:40,watch:10};
+const STATUS_LBL={todo:'OPEN',blocked:'BLOCKED',waiting:'WAITING',scheduled:'SCHEDULED',done:'DONE'};
+const DL={};
+function daysUntil(iso){const d=new Date(iso+'T23:59:59');return Math.floor((d-new Date())/86400000);}
+function dlLabel(t){
+  if(!t.dl)return null;
+  const n=daysUntil(t.dl);
+  const d=new Date(t.dl+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'});
+  let rel=n<0?'OVERDUE':n===0?'DUE TODAY':n===1?'due tomorrow':n<=7?'due in '+n+'d':'in '+n+'d';
+  DL[t.id]=n;
+  return {date:d,rel,n};
+}
+function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+
+/* ================= PERSISTENCE ================= */
+const KEY='eb_opsboard_v1';
+let store={done:{},later:{},checks:{},ui:{filter:'all',q:'',sort:'urgency'}};
+try{Object.assign(store,JSON.parse(localStorage.getItem(KEY)||'{}'));}catch(e){}
+function save(){localStorage.setItem(KEY,JSON.stringify(store));}
+function effStatus(t){if(store.done[t.id])return'done';if(store.later[t.id]&&t.status==='todo')return'later';return t.status;}
+
+/* ================= RENDER ================= */
+let openId=null,focusId=null;
+const chipDefs=[
+ ['all','ALL'],['actionable','ACTIONABLE'],['blocked','BLOCKED'],['quickwins','QUICK WINS'],
+ ['waiting','WAITING'],['scheduled','SCHEDULED'],['done','DONE']];
+const el=id=>document.getElementById(id);
+
+function matches(t){
+  const st=effStatus(t);
+  const f=store.ui.filter;
+  if(f==='all'){}
+  else if(f==='done'&&st!=='done')return false;
+  else if(f==='done')return true;
+  if(st==='done'&&f!=='done')return false;
+  if(f==='actionable'&&!(st==='todo'||st==='blocked'))return false;
+  if(f==='blocked'&&st!=='blocked')return false;
+  if(f==='quickwins'&&!t.qw)return false;
+  if(f==='waiting'&&st!=='waiting')return false;
+  if(f==='scheduled'&&st!=='scheduled')return false;
+  const q=store.ui.q.toLowerCase();
+  if(q&&!(t.title+' '+t.cat+' '+t.next+' '+t.notes+' '+t.val).toLowerCase().includes(q))return false;
+  return true;
+}
+function sortTasks(a,b){
+  const sa=effStatus(a),sb=effStatus(b);
+  if(store.ui.sort==='added')return TASKS.indexOf(a)-TASKS.indexOf(b);
+  if(sa!==sb){const ord={blocked:0,todo:1,waiting:2,scheduled:3,later:4,done:5};if(ord[sa]!==ord[sb])return ord[sa]-ord[sb];}
+  if(store.ui.sort==='deadline'){
+    const da=a.dl?daysUntil(a.dl):9999,db=b.dl?daysUntil(b.dl):9999;
+    return da-db||URGENCY_W[b.urg]-URGENCY_W[a.urg];
+  }
+  return URGENCY_W[b.urg]-URGENCY_W[a.urg];
+}
+
+function taskHTML(t){
+  const st=effStatus(t);
+  const dl=t.dl?dlLabel(t):null;
+  const dlCls=dl?(dl.n<0?'m-dl-over':dl.n<=2?'m-dl-soon':''):'';
+  const done=store.done[t.id];
+  const chk=(store.checks[t.id]||[]);
+  return `
+  <article class="task u-${t.urg}${st==='blocked'?' s-blocked':''}${done?' done':''}${openId===t.id?' open':''}" data-id="${t.id}">
+    <div class="t-head">
+      <button class="t-check" data-act="toggle" aria-label="${done?'Mark incomplete':'Mark complete'}: ${esc(t.title)}" aria-pressed="${done}">
+        <svg viewBox="0 0 16 16"><path d="M2 8.5 L6 12.5 L14 3.5"/></svg>
+      </button>
+      <button class="t-main" data-act="expand" style="background:none;border:none;color:inherit;text-align:left" aria-expanded="${openId===t.id}">
+        <div class="t-title">${esc(t.title)}</div>
+        <div class="t-meta">
+          <span class="m-urg-${t.urg}">${t.urg.toUpperCase()}</span>
+          <span>${t.cat.toUpperCase()}</span>
+          ${t.val?`<span>${esc(t.val)}</span>`:''}
+          <span class="m-st-${st==='later'?'waiting':st}">${STATUS_LBL[st]==='OPEN'?'READY':STATUS_LBL[st]}</span>
+          ${dl?`<span class="${dlCls}">${dl.date} · ${dl.rel}</span>`:''}
+          ${t.effort?`<span>≈${esc(t.effort)}</span>`:''}
+        </div>
+      </button>
+      ${t.qw&&!done?`<span class="t-flag qw" title="Quick win">QUICK WIN</span>`:''}
+      ${t.nv?`<span class="t-flag nv" title="Needs verification">NEEDS VERIFY</span>`:''}
+    </div>
+    <div class="t-body">
+      ${t.next?`<div class="t-next"><b>NEXT ACTION</b>${esc(t.next)}</div>`:''}
+      ${t.blk?`<div class="blk-box"><b>BLOCKED</b><dl>
+        <dt>Why</dt><dd>${esc(t.blk.why)}</dd>
+        <dt>Depends on</dt><dd>${esc(t.blk.dep)}</dd>
+        <dt>Can act now?</dt><dd>${esc(t.blk.unblock)}</dd>
+        <dt>If ignored</dt><dd>${esc(t.blk.cons)}</dd></dl></div>`:''}
+      ${t.checks?`<ul class="t-checks">${t.checks.map((c,i)=>`<li><label><input type="checkbox" data-chk="${i}" ${chk[i]?'checked':''}> ${esc(c)}</label></li>`).join('')}</ul>`:''}
+      ${t.notes?`<p class="t-notes">${esc(t.notes)}</p>`:''}
+      ${t.src?`<div class="t-src">SRC · ${esc(t.src)}</div>`:''}
+      <div class="t-actions">
+        <button class="t-btn ok" data-act="toggle">${done?'↺ UNDO':'✓ DONE'}</button>
+        ${!done?`<button class="t-btn stop" data-act="blocked">⚑ BLOCKED</button>`:''}
+        ${!done?`<button class="t-btn" data-act="later">◷ LATER</button>`:''}
+        <button class="t-btn" data-act="focus">◎ FOCUS MODE</button>
+      </div>
+    </div>
+  </article>`;
+}
+
+function render(){
+  // stats
+  const live=TASKS.filter(t=>effStatus(t)!=='done');
+  const blockedN=live.filter(t=>effStatus(t)==='blocked').length;
+  const dlSoon=live.filter(t=>t.dl&&DL[t.id]!==undefined?DL[t.id]:t.dl&&daysUntil(t.dl)<=7).length;
+  const qwN=live.filter(t=>t.qw).length;
+  const doneN=TASKS.length-live.length;
+  const pct=Math.round(doneN/TASKS.length*100);
+  const circ=2*Math.PI*15.5;
+  el('statsBar').innerHTML=`
+    <div class="stat hot"><b>${blockedN}</b>BLOCKED</div>
+    <div class="stat warn"><b>${dlSoon}</b>DUE ≤7D</div>
+    <div class="stat good"><b>${qwN}</b>QUICK WINS</div>
+    <div class="stat"><b>${live.filter(t=>effStatus(t)==='todo').length}</b>READY</div>
+    <div class="stat info"><b>${live.filter(t=>effStatus(t)==='waiting').length}</b>WAITING</div>
+    <div class="ring-wrap" role="img" aria-label="${pct}% complete">
+      <svg class="ring" width="38" height="38"><circle class="track" cx="19" cy="19" r="15.5"/><circle class="val" cx="19" cy="19" r="15.5" stroke-dasharray="${circ}" stroke-dashoffset="${circ*(1-doneN/TASKS.length)}"/></svg>
+      <div class="ring-lbl">${doneN}/${TASKS.length}<br>DONE</div>
+    </div>`;
+  // chips
+  el('chipRow').innerHTML=chipDefs.map(([k,lbl])=>{
+    let n;k==='all'?n=TASKS.length:k==='done'?n=TASKS.length-live.length:k==='quickwins'?n=qwN:n=live.filter(t=>({actionable:t=>['todo','blocked'].includes(effStatus(t)),blocked:t=>effStatus(t)==='blocked',waiting:t=>effStatus(t)==='waiting',scheduled:t=>effStatus(t)==='scheduled'}[k](t))).length;
+    return `<button class="chip" data-filter="${k}" aria-pressed="${store.ui.filter===k}">${lbl}<span class="n">${n}</span></button>`;
+  }).join('');
+  // rail
+  const dated=live.filter(t=>t.dl).map(t=>({t,d:daysUntil(t.dl)})).sort((a,b)=>a.d-b.d);
+  el('rail').innerHTML=dated.length?dated.map(({t,d})=>{
+    const dt=new Date(t.dl+'T12:00:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
+    const cls=d<0?'d-over':d<=7?'d-soon':'';
+    const rel=d<0?Math.abs(d)+'d PAST':d===0?'TODAY':d+'d out';
+    return `<button class="rail-item ${cls}" data-act="focusjump" data-id="${t.id}">
+      <div class="rail-date">${dt}</div><div class="rail-title">${esc(t.title)}</div>
+      <div class="rail-days">${rel}${t.nv?' · ⚠ VERIFY':''}</div></button>`;
+  }).join(''):'<div class="rail-empty">No dated items in view.</div>';
+  // tasks
+  const list=TASKS.filter(matches).sort(sortTasks);
+  el('taskList').innerHTML=list.length?list.map(taskHTML).join(''):'<div class="empty-msg">Nothing matches this view.</div>';
+  save();
+}
+
+/* ================= RECOMMENDATION ENGINE ================= */
+function score(t){
+  const st=effStatus(t);
+  if(st==='done'||st==='scheduled')return -1;
+  let s=URGENCY_W[t.urg];
+  if(t.dl){const n=daysUntil(t.dl);s+=n<0?60:n<=2?50:n<=7?30:n<=14?10:0;}
+  if(st==='todo')s+=25;
+  if(st==='blocked')s+=8;
+  if(t.qw)s+=20;
+  const m={'~5 min':12,'~10 min':10,'~15 min':6,'<30 min':4};if(m[t.effort])s+=m[t.effort];
+  if(t.cat==='Money'&&/^\$[\d,]+K?$/.test(t.val||''))s+=5;
+  return s;
+}
+function recommend(){
+  const cands=TASKS.map(t=>({t,s:score(t)})).filter(x=>x.s>=0).sort((a,b)=>b.s-a.s);
+  const best=cands[0]?.t;
+  const qw=cands.find(x=>x.t.qw&&x.t!==best)?.t;
+  const heavy=cands.filter(x=>x.t!==best&&x.t!==qw&&URGENCY_W[x.t.urg]>=40).sort((a,b)=>(b.t.val>'$120'?1:0)-(a.t.val>'$120'?1:0)||b.s-a.s)[0]?.t;
+  return {best,qw,heavy};
+}
+function showRec(){
+  const {best,qw,heavy}=recommend();
+  if(!best){el('recPanel').hidden=true;return;}
+  const card=(cls,tag,t)=>t?`<button class="rec ${cls}" data-act="focusjump" data-id="${t.id}">
+    <div class="rec-tag">${tag}</div><h3>${esc(t.title)}</h3><p>${esc((t.next||'').slice(0,110))}${(t.next||'').length>110?'…':''}</p></button>`:'';
+  el('recPanel').innerHTML=`<div class="rec-grid">
+    ${card('primary','★ BEST NEXT MOVE',best)}
+    ${card('','⚡ QUICK WIN',qw)}
+    ${card('','▲ IMPORTANT, HEAVIER',heavy)}
+  </div>`;
+  el('recPanel').hidden=false;
+  el('recPanel').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+
+/* ================= FOCUS MODE ================= */
+function openFocus(id){
+  const t=TASKS.find(x=>x.id===id);if(!t)return;
+  focusId=id;
+  const st=effStatus(t);
+  const dl=t.dl?dlLabel(t):null;
+  const chk=(store.checks[t.id]||[]);
+  el('focusCard').innerHTML=`
+    <button class="f-close" data-act="closefocus">ESC ✕</button>
+    <div class="f-tag">${t.cat.toUpperCase()} · <span class="m-urg-${t.urg}">${t.urg.toUpperCase()}</span> · ${STATUS_LBL[st]==='OPEN'?'READY':STATUS_LBL[st]}</div>
+    <h2>${esc(t.title)}</h2>
+    ${t.val?`<div class="f-row"><b>Value</b>${esc(t.val)}</div>`:''}
+    <div class="f-row"><b>Why it matters</b>${esc(t.notes||t.blk?.cons||'Part of the active pipeline.')}</div>
+    ${t.next?`<div class="f-row"><b>Exact next action</b><div class="t-next" style="margin-top:4px">${esc(t.next)}</div></div>`:''}
+    ${dl?`<div class="f-row"><b>Deadline</b><span class="${dl.n<0?'m-dl-over':'m-dl-soon'}">${dl.date} — ${dl.rel}</span></div>`:''}
+    ${t.blk?`<div class="blk-box"><b>BLOCKER</b><dl><dt>Why</dt><dd>${esc(t.blk.why)}</dd><dt>Depends on</dt><dd>${esc(t.blk.dep)}</dd><dt>Unblock</dt><dd>${esc(t.blk.unblock)}</dd></dl></div>`:''}
+    ${t.effort?`<div class="f-row"><b>Estimated effort</b>≈${esc(t.effort)}</div>`:''}
+    ${t.nv?`<div class="f-row" style="color:var(--amber)">⚠ Marked NEEDS VERIFICATION — confirm through the source before acting.</div>`:''}
+    ${t.checks?`<div class="f-row"><b>Checklist</b><ul class="t-checks">${t.checks.map((c,i)=>`<li><label><input type="checkbox" data-fchk="${i}" ${chk[i]?'checked':''}> ${esc(c)}</label></li>`).join('')}</ul></div>`:''}
+    <div class="t-actions">
+      <button class="t-btn ok" data-act="toggle-focus">${store.done[t.id]?'↺ UNDO DONE':'✓ DONE'}</button>
+      <button class="t-btn stop" data-act="later-focus">◷ LATER</button>
+    </div>`;
+  el('focusOverlay').classList.add('on');
+  el('focusCard').querySelector('.f-close').focus();
+}
+function closeFocus(){el('focusOverlay').classList.remove('on');focusId=null;}
+
+/* ================= EVENTS ================= */
+document.addEventListener('click',e=>{
+  const btn=e.target.closest('[data-act]');
+  if(btn){
+    const act=btn.dataset.act,id=btn.dataset.id||btn.closest('.task')?.dataset.id;
+    const t=TASKS.find(x=>x.id===id);
+    switch(act){
+      case'toggle':
+        store.done[id]=!store.done[id];
+        if(store.done[id]){delete store.later[id];}
+        if(focusId===id&&!store.done[id]){}else if(focusId===id)closeFocus();
+        render();break;
+      case'toggle-focus':
+        store.done[focusId]=!store.done[focusId];
+        closeFocus();render();break;
+      case'blocked':
+        delete store.done[id];delete store.later[id];
+        if(t&&t.status==='todo')t.status='blocked';
+        render();break;
+      case'later':store.later[id]=true;render();break;
+      case'later-focus':store.later[focusId]=true;closeFocus();render();break;
+      case'expand':
+        openId=openId===id?null:id;render();break;
+      case'focus':openFocus(id);break;
+      case'focusjump':
+        el('recPanel').hidden=true;closeFocus();
+        store.ui.filter='all';openId=id;render();
+        document.querySelector(`.task[data-id="${id}"]`)?.scrollIntoView({behavior:'smooth',block:'center'});
+        break;
+      case'closefocus':closeFocus();break;
+    }
+    return;
+  }
+  const chip=e.target.closest('[data-filter]');
+  if(chip){store.ui.filter=chip.dataset.filter;render();return;}
+});
+document.addEventListener('change',e=>{
+  if(e.target.dataset.chk!==undefined){
+    const id=e.target.closest('.task').dataset.id,i=+e.target.dataset.chk;
+    (store.checks[id]=store.checks[id]||[])[i]=e.target.checked;save();
+  }
+  if(e.target.dataset.fchk!==undefined){
+    const i=+e.target.dataset.fchk;
+    (store.checks[focusId]=store.checks[focusId]||[])[i]=e.target.checked;
+  }
+});
+el('btnNow').addEventListener('click',showRec);
+el('searchBox').addEventListener('input',e=>{store.ui.q=e.target.value;render();});
+el('sortSel').addEventListener('change',e=>{store.ui.sort=e.target.value;render();});
+el('focusOverlay').addEventListener('click',e=>{if(e.target===el('focusOverlay'))closeFocus();});
+document.addEventListener('keydown',e=>{
+  if(e.key==='/'&&document.activeElement!==el('searchBox')){e.preventDefault();el('searchBox').focus();}
+  else if(e.key==='Escape'){closeFocus();el('recPanel').hidden=true;}
+  else if(document.activeElement.tagName!=='INPUT'&&document.activeElement.tagName!=='SELECT'){
+    const k=e.key.toLowerCase();
+    if(k==='n')showRec();
+    else if(k==='a'){store.ui.filter='actionable';render();}
+    else if(k==='b'){store.ui.filter='blocked';render();}
+    else if(k==='q'){store.ui.filter='quickwins';render();}
+  }
+});
+
+/* clock */
+function tick(){
+  const n=new Date();
+  el('clkTime').textContent=n.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'});
+  el('clkDate').textContent=n.toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric',year:'numeric'});
+}
+setInterval(tick,30000);tick();
+
+/* restore UI state */
+el('searchBox').value=store.ui.q||'';
+el('sortSel').value=store.ui.sort||'urgency';
+TASKS.forEach(t=>dlLabel(t));
+render();
+</script>
+</body>
+</html>
